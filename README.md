@@ -68,3 +68,42 @@
 **9. Итоговая защита**
 - Результат: 
   - Презентация с демонстрацией доработанного сервиса с выводами по экспериментам о подходах к аплифту.
+
+## Сервис
+
+Код сервиса лежит в `app/`:
+
+| Файл | Что внутри |
+|---|---|
+| `app/main.py` | создание приложения FastAPI |
+| `app/config.py` | настройки из переменных окружения (`.env`) |
+| `app/routes.py` | маршруты API |
+| `app/schemas.py` | Pydantic-схемы запросов и ответов |
+
+Сохранённую модель кладём в `artifacts/` (путь задаётся `MODEL_PATH`).
+
+### Запуск в Docker
+
+```bash
+cp .env.example .env   # задайте свои значения
+docker compose up --build
+```
+
+Swagger UI: http://localhost:8000/docs
+
+```bash
+curl http://localhost:8000/info
+```
+
+### Локальный запуск и тесты
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+pytest
+```
+
+### Работа с ветками
+
+Каждая задача делается в своей ветке от `service_dev`, PR вливается в `service_dev`. Для сдачи чекпойнта открываем один PR `service_dev` → `main`.
