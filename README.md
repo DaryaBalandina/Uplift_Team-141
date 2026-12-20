@@ -82,12 +82,18 @@
 
 Сохранённую модель кладём в `artifacts/` (путь задаётся `MODEL_PATH`).
 
-### Запуск в Docker
+### Запуск PostgreSQL и приложения в Docker
 
 ```bash
-cp .env.example .env   # задайте свои значения
+cp .env.example .env
+# В .env задайте собственный POSTGRES_PASSWORD и JWT_SECRET_KEY.
+# Сгенерируйте JWT_SECRET_KEY: openssl rand -hex 32
 docker compose up --build
 ```
+
+PostgreSQL будет доступен с хоста по `localhost:5432`, API — по
+`http://localhost:8000`. При запуске контейнера приложения Alembic автоматически
+применит миграции. Данные PostgreSQL сохраняются в Docker volume `pgdata`.
 
 Swagger UI: http://localhost:8000/docs
 
@@ -95,14 +101,55 @@ Swagger UI: http://localhost:8000/docs
 curl http://localhost:8000/info
 ```
 
-### Локальный запуск и тесты
+Чтобы запустить только базу данных в Docker и приложение локально, выполните
+`docker compose up -d db`, затем установите зависимости и запустите миграции:
 
 ```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+source .venv/bin/activate
+alembic upgrade head
 uvicorn app.main:app --reload
+```
+
+### Тесты
+
+Тесты авторизации используют временную SQLite-базу и не требуют запущенного PostgreSQL:
+
+```bash
 pytest
 ```
+
+### JWT-аутентификация и пользователи
+
+Пользователи хранятся в PostgreSQL. Пароль не сохраняется в открытом виде:
+в столбце `password` хранится соль и scrypt-хеш в едином бинарном формате.
+Регистрация открыта для локального прототипа.
+
+1. Создайте пользователя через `POST /auth/register`.
+2. Получите токен через `POST /auth/token`, передав JSON с `username` и `password`.
+3. Передавайте токен в заголовке `Authorization: Bearer <token>` для запросов
+   к `/experiments`. В Swagger UI нажмите **Authorize**, вставьте полученный
+   JWT и подтвердите: Swagger добавит Bearer-заголовок к защищённым запросам.
+
+Пример:
+
+```bash
+curl -X POST http://localhost:8000/auth/register \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"alice","password":"correct-horse-battery"}'
+
+curl -X POST http://localhost:8000/auth/token \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"alice","password":"correct-horse-battery"}'
+
+curl -X POST http://localhost:8000/experiments/create_experiment \
+  -H 'Authorization: Bearer <token>' \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"baseline","model_name":"T-learner","dataset_version":"v1"}'
+```
+
+Создание эксперимента пока лишь сохраняет его описание в памяти со статусом
+`created`; обучение модели ещё не запускается. Операции со списком экспериментов
+и их удалением требуют JWT.
 
 ### Работа с ветками
 

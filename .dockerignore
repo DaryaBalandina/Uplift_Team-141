@@ -3,4 +3,5 @@
 !app/
 !artifacts/
 !requirements.txt
+!alembic.ini
 **/__pycache__
