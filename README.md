@@ -80,14 +80,10 @@
 | `app/routes.py` | маршруты API |
 | `app/schemas.py` | Pydantic-схемы запросов и ответов |
 
-Сохранённую модель кладём в `artifacts/` (путь задаётся `MODEL_PATH`).
-
 ### Запуск PostgreSQL и приложения в Docker
 
 ```bash
 cp .env.example .env
-# В .env задайте собственный POSTGRES_PASSWORD и JWT_SECRET_KEY.
-# Сгенерируйте JWT_SECRET_KEY: openssl rand -hex 32
 docker compose up --build
 ```
 
@@ -115,7 +111,7 @@ uvicorn app.main:app --reload
 Тесты авторизации используют временную SQLite-базу и не требуют запущенного PostgreSQL:
 
 ```bash
-pytest
+pytest -q
 ```
 
 ### JWT-аутентификация и пользователи
@@ -145,12 +141,11 @@ curl -X POST http://localhost:8000/experiments/create_experiment \
   -H 'Authorization: Bearer <token>' \
   -H 'Content-Type: application/json' \
   -d '{"name":"baseline","model_name":"T-learner","dataset_version":"v1"}'
+
+curl -X GET http://localhost:8000/experiments/list_experiments \
+  -H 'Authorization: Bearer <token>'
 ```
 
 Создание эксперимента пока лишь сохраняет его описание в памяти со статусом
 `created`; обучение модели ещё не запускается. Операции со списком экспериментов
 и их удалением требуют JWT.
-
-### Работа с ветками
-
-Каждая задача делается в своей ветке от `service_dev`, PR вливается в `service_dev`. Для сдачи чекпойнта открываем один PR `service_dev` → `main`.
