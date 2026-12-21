@@ -25,3 +25,18 @@ class User(Base):
         nullable=False,
         server_default=func.now(),
     )
+
+
+class Prediction(Base):
+    """История предсказаний: лог вызовов POST /forward."""
+
+    __tablename__ = "predictions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    client_id: Mapped[str | None] = mapped_column(String(64), index=True)
+    uplift: Mapped[float]
+    recommend_treatment: Mapped[bool]
+    model_version: Mapped[str] = mapped_column(String(64))

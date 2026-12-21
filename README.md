@@ -71,81 +71,15 @@
 
 ## Сервис
 
-Код сервиса лежит в `app/`:
+FastAPI-сервис с базой PostgreSQL и JWT-авторизацией, код — в `app/`. Структура,
+маршруты, авторизация, примеры запросов и тесты — в [SERVICE.md](SERVICE.md).
 
-| Файл | Что внутри |
-|---|---|
-| `app/main.py` | создание приложения FastAPI |
-| `app/config.py` | настройки из переменных окружения (`.env`) |
-| `app/routes.py` | маршруты API |
-| `app/schemas.py` | Pydantic-схемы запросов и ответов |
-
-### Запуск PostgreSQL и приложения в Docker
+Быстрый запуск (миграции Alembic применяются при старте контейнера):
 
 ```bash
 cp .env.example .env
-docker compose up --build
-```
-
-PostgreSQL будет доступен с хоста по `localhost:5432`, API — по
-`http://localhost:8000`. При запуске контейнера приложения Alembic автоматически
-применит миграции. Данные PostgreSQL сохраняются в Docker volume `pgdata`.
-
-Swagger UI: http://localhost:8000/docs
-
-```bash
+docker compose up --build -d
 curl http://localhost:8000/info
 ```
 
-Чтобы запустить только базу данных в Docker и приложение локально, выполните
-`docker compose up -d db`, затем установите зависимости и запустите миграции:
-
-```bash
-source .venv/bin/activate
-alembic upgrade head
-uvicorn app.main:app --reload
-```
-
-### Тесты
-
-Тесты авторизации используют временную SQLite-базу и не требуют запущенного PostgreSQL:
-
-```bash
-pytest -q
-```
-
-### JWT-аутентификация и пользователи
-
-Пользователи хранятся в PostgreSQL. Пароль не сохраняется в открытом виде:
-в столбце `password` хранится соль и scrypt-хеш в едином бинарном формате.
-Регистрация открыта для локального прототипа.
-
-1. Создайте пользователя через `POST /auth/register`.
-2. Получите токен через `POST /auth/token`, передав JSON с `username` и `password`.
-3. Передавайте токен в заголовке `Authorization: Bearer <token>` для запросов
-   к `/experiments`. В Swagger UI нажмите **Authorize**, вставьте полученный
-   JWT и подтвердите: Swagger добавит Bearer-заголовок к защищённым запросам.
-
-Пример:
-
-```bash
-curl -X POST http://localhost:8000/auth/register \
-  -H 'Content-Type: application/json' \
-  -d '{"username":"alice","password":"correct-horse-battery"}'
-
-curl -X POST http://localhost:8000/auth/token \
-  -H 'Content-Type: application/json' \
-  -d '{"username":"alice","password":"correct-horse-battery"}'
-
-curl -X POST http://localhost:8000/experiments/create_experiment \
-  -H 'Authorization: Bearer <token>' \
-  -H 'Content-Type: application/json' \
-  -d '{"name":"baseline","model_name":"T-learner","dataset_version":"v1"}'
-
-curl -X GET http://localhost:8000/experiments/list_experiments \
-  -H 'Authorization: Bearer <token>'
-```
-
-Создание эксперимента пока лишь сохраняет его описание в памяти со статусом
-`created`; обучение модели ещё не запускается. Операции со списком экспериментов
-и их удалением требуют JWT.
+Swagger UI: http://localhost:8000/docs
