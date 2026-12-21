@@ -4,3 +4,4 @@ __pycache__/
 ML/catboost_info/
 data/
 .DS_Store
+.ipynb_checkpoints/
