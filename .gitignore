@@ -1,6 +1,7 @@
 .venv/
 __pycache__/
 .ipynb_checkpoints/
-/data/
-catboost_info/
+ML/catboost_info/
+data/
+.DS_Store
 .ipynb_checkpoints/
