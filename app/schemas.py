@@ -47,3 +47,11 @@ class PredictionOut(BaseModel):
     uplift: float
     recommend_treatment: bool
     model_version: str
+
+class PredictionDeleteResponse(BaseModel):
+    status: str
+    id: int | str | None
+    deleted_by: str
+
+class ErrorResponse(BaseModel):
+    detail: str

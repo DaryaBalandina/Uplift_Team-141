@@ -32,7 +32,7 @@ def test_forward_is_saved_to_history_and_deleted_with_jwt(client: TestClient) ->
     assert client.delete("/history").status_code == 401
     token = register_and_login(client, "alice")
     deleted = client.delete("/history", headers={"Authorization": f"Bearer {token}"})
-    assert deleted.status_code == 204
+    assert deleted.status_code == 200
     assert client.get("/history").json() == []
 
 
@@ -82,5 +82,35 @@ def test_client_id_is_metadata(client: TestClient) -> None:
     first = client.post("/forward", json=FEATURES).json()
     second = client.post("/forward", json={**FEATURES, "client_id": "other"}).json()
     assert first["uplift"] == second["uplift"]
-    assert client.get("/history", params={"skip": 1, "limit": 1}).json() == [first]
+    assert client.get("/history", params={"offset": 1, "limit": 1}).json() == [first]
     assert client.get("/history", params={"client_id": "other"}).json() == [second]
+
+
+def test_delete_single_prediction_requires_auth_and_returns_404_for_missing_id(
+    client: TestClient,
+) -> None:
+    first = client.post("/forward", json=FEATURES).json()
+    second = client.post("/forward", json={**FEATURES, "client_id": "other"}).json()
+    first_id = first["id"]
+    second_id = second["id"]
+
+    unauthorized = client.delete(f"/history/{first_id}")
+    assert unauthorized.status_code == 401
+    assert {
+        row["id"] for row in client.get("/history").json()
+    } == {first_id, second_id}
+
+    token = register_and_login(client, "alice")
+    headers = {"Authorization": f"Bearer {token}"}
+    deleted = client.delete(f"/history/{first_id}", headers=headers)
+    assert deleted.status_code == 200
+    assert deleted.json() == {
+        "status": "success delete experiment",
+        "id": first_id,
+        "deleted_by": "alice",
+    }
+    assert [row["id"] for row in client.get("/history").json()] == [second_id]
+
+    missing = client.delete("/history/999999", headers=headers)
+    assert missing.status_code == 404
+    assert [row["id"] for row in client.get("/history").json()] == [second_id]

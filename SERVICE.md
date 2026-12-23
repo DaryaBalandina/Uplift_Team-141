@@ -16,7 +16,6 @@ FastAPI-сервис uplift-моделирования. Общая информ�
 | `app/model.py` | инференс TwoModels с проверкой SHA-256 |
 | `app/db/` | модели SQLAlchemy, сессия БД, миграции Alembic |
 | `app/auth/` | регистрация, выдача и проверка JWT |
-| `app/experiments.py` | маршруты экспериментов (под JWT) |
 
 ## Запуск PostgreSQL и приложения в Docker
 
@@ -72,11 +71,14 @@ alembic upgrade head                                   # откат на шаг:
 
 ## Тесты
 
+Примеры тестов указаны в папке `tests`. Тестируется каждый эндпоинт с проверкой возвращаемых ошибок в различных кейсах передаваемых данных
+
 Тесты используют временную SQLite-базу и не требуют запущенного PostgreSQL:
 
 ```bash
 pytest -q
 ```
+
 
 Тест миграций на настоящем PostgreSQL запускается, только если задан адрес сервера
 (он создаёт и удаляет временную базу). Перед запуском задайте POSTGRES_PASSWORD в окружении оболочки.
@@ -93,8 +95,9 @@ TEST_DATABASE_URL="postgresql+psycopg://uplift:${POSTGRES_PASSWORD:?}@localhost:
 
 1. Создайте пользователя через `POST /auth/register`.
 2. Получите токен через `POST /auth/token`, передав JSON с `username` и `password`.
-3. Передавайте токен в заголовке `Authorization: Bearer <token>` для запросов
-   к `/experiments` и `DELETE /history`. В Swagger UI нажмите **Authorize**, вставьте полученный
+3. Сделайте предсказание модели с помощью ручки /forward (данный функционал доступен без авторизации)
+4. Передавайте токен, полученный на шаге 2, в заголовке `Authorization: Bearer <token>` для запросов
+   к `DELETE /history/{experiment_id}` и `DELETE /history`. В Swagger UI нажмите **Authorize**, вставьте полученный
    JWT и подтвердите: Swagger добавит Bearer-заголовок к защищённым запросам.
 
 Пример:
@@ -108,18 +111,36 @@ curl -X POST http://localhost:8000/auth/token \
   -H 'Content-Type: application/json' \
   -d '{"username":"alice","password":"correct-horse-battery"}'
 
-curl -X POST http://localhost:8000/experiments/create_experiment \
-  -H 'Authorization: Bearer <token>' \
+curl -X POST \
+  'http://localhost:8000/forward' \
+  -H 'accept: */*' \
   -H 'Content-Type: application/json' \
-  -d '{"name":"baseline","model_name":"T-learner","dataset_version":"v1"}'
+  -d '{
+  "client_id": "000012768d",
+  "age": 45,
+  "gender": "U",
+  "issue_days": 590,
+  "redeem_days": 120,
+  "no_redeem": 0,
+  "recency_days": 4,
+  "n_receipts": 4,
+  "purchase_sum": 2803,
+  "avg_receipt": 700.75,
+  "regular_points_received": 25.7,
+  "express_points_received": 0,
+  "regular_points_spent": 0,
+  "express_points_spent": 0,
+  "activity_share_30d": 0.5
+}'
 
-curl -X GET http://localhost:8000/experiments/list_experiments \
+curl -X DELETE \
+  'http://localhost:8000/history/<id эксперимента>' \
   -H 'Authorization: Bearer <token>'
+
 ```
 
-Создание эксперимента пока лишь сохраняет его описание в памяти со статусом
-`created`; обучение модели ещё не запускается. Операции со списком экспериментов
-и их удалением требуют JWT.
+При каждом удалении возвращается имя пользователя, выполневшего это дейстивие. Все операции по удалению данных из БД требуют наличие JWT.
+Удаление происходит по конкретному id эксперимента. В случае отсутствия такого id пользователь получает ошибку 404, а без авторизации 401
 
 ## Предсказания и история
 
@@ -136,7 +157,7 @@ curl -X GET http://localhost:8000/experiments/list_experiments \
 Необязательный `client_id` нужен только для истории. Рекомендация при uplift > 0
 служит демонстрационным правилом.
 
- `GET /history` отдаёт историю с пагинацией (`skip`, `limit`) и
+ `GET /history` отдаёт историю с пагинацией (`offset`, `limit`) и
 фильтром `client_id`; `DELETE /history` очищает её и требует JWT.
 
 ```bash
