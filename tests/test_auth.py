@@ -6,17 +6,20 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.config import settings
 from app.db.base import Base
 from app.db.models import User
 from app.db.session import get_db
-from app.config import settings
-from app.experiments import clear_experiments
 from app.main import app
 
 
 @pytest.fixture
 def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
-    monkeypatch.setattr(settings, "jwt_secret_key", "test-secret-key-is-at-least-32-bytes-long")
+    monkeypatch.setattr(
+        settings,
+        "jwt_secret_key",
+        "test-secret-key-is-at-least-32-bytes-long",
+    )
     test_engine = create_engine(
         "sqlite://",
         connect_args={"check_same_thread": False},
@@ -28,7 +31,6 @@ def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
         autoflush=False,
         expire_on_commit=False,
     )
-    app.state.test_session_local = test_session_local
 
     def override_get_db():
         db = test_session_local()
@@ -38,13 +40,15 @@ def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
             db.close()
 
     app.dependency_overrides[get_db] = override_get_db
-    clear_experiments()
-    with TestClient(app) as test_client:
-        yield test_client
-    app.dependency_overrides.pop(get_db, None)
-    del app.state.test_session_local
-    clear_experiments()
-    test_engine.dispose()
+    app.state.test_session_local = test_session_local
+    try:
+        with TestClient(app) as test_client:
+            yield test_client
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+        if hasattr(app.state, "test_session_local"):
+            del app.state.test_session_local
+        test_engine.dispose()
 
 
 def register_and_login(client: TestClient, username: str) -> str:
@@ -67,7 +71,9 @@ def test_register_and_issue_token(client: TestClient) -> None:
     assert token
 
 
-def test_registration_stores_combined_salt_and_hash_only(client: TestClient) -> None:
+def test_registration_stores_combined_salt_and_hash_only(
+    client: TestClient,
+) -> None:
     response = client.post(
         "/auth/register",
         json={"username": "alice", "password": "correct-password"},
@@ -124,9 +130,9 @@ def test_token_endpoint_documents_invalid_credentials(client: TestClient) -> Non
 
 
 def test_invalid_bearer_token_returns_401(client: TestClient) -> None:
-    response = client.get(
-        "/experiments/list_experiments",
-        headers={"Authorization": "Bearer not-a-valid-jwt"},
+    response = client.delete(
+        "/history",
+        headers={"Authorization": "Bearer invalid"},
     )
     assert response.status_code == 401
 
@@ -147,75 +153,7 @@ def test_token_issuance_requires_a_configured_secret(
     assert response.status_code == 503
 
 
-def test_experiment_routes_require_authentication(client: TestClient) -> None:
-    payload = {
-        "name": "baseline",
-        "model_name": "T-learner",
-        "dataset_version": "v1",
-    }
-    assert client.get("/experiments/list_experiments").status_code == 401
-    assert client.post("/experiments/create_experiment", json=payload).status_code == 401
-    assert client.delete("/experiments/nonexistent").status_code == 401
-
-
-def test_authenticated_user_can_create_list_and_delete_experiment(
-    client: TestClient,
-) -> None:
-    token = register_and_login(client, "alice")
-    headers = {"Authorization": f"Bearer {token}"}
-    payload = {
-        "name": "baseline",
-        "model_name": "T-learner",
-        "dataset_version": "v1",
-    }
-
-    created = client.post(
-        "/experiments/create_experiment",
-        json=payload,
-        headers=headers,
-    )
-    assert created.status_code == 201
-    experiment_id = created.json()["id"]
-    assert created.json()["owner"] == "alice"
-    assert created.json()["status"] == "created"
-
-    listed = client.get("/experiments/list_experiments", headers=headers)
-    assert listed.status_code == 200
-    assert [item["id"] for item in listed.json()] == [experiment_id]
-
-    deleted = client.delete(f"/experiments/{experiment_id}", headers=headers)
-    assert deleted.status_code == 200
-    assert deleted.json() == {
-        "status": "success_delete",
-        "id": experiment_id,
-    }
-    assert client.get("/experiments/list_experiments", headers=headers).json() == []
-
-
-def test_user_cannot_delete_another_users_experiment(client: TestClient) -> None:
-    alice_token = register_and_login(client, "alice")
-    bob_token = register_and_login(client, "bob")
-    created = client.post(
-        "/experiments/create_experiment",
-        json={
-            "name": "baseline",
-            "model_name": "T-learner",
-            "dataset_version": "v1",
-        },
-        headers={"Authorization": f"Bearer {alice_token}"},
-    )
-    response = client.delete(
-        f"/experiments/{created.json()['id']}",
-        headers={"Authorization": f"Bearer {bob_token}"},
-    )
-    assert response.status_code == 403
-
-
-def test_invalid_experiment_payload_returns_422(client: TestClient) -> None:
-    token = register_and_login(client, "alice")
-    response = client.post(
-        "/experiments/create_experiment",
-        json={"name": "", "model_name": "T-learner", "dataset_version": "v1"},
-        headers={"Authorization": f"Bearer {token}"},
-    )
-    assert response.status_code == 422
+def test_experiment_routes_are_not_registered(client: TestClient) -> None:
+    openapi_paths = client.get("/openapi.json").json()["paths"]
+    assert not any(path.startswith("/experiments") for path in openapi_paths)
+    assert client.get("/experiments/list_experiments").status_code == 404

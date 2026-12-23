@@ -49,10 +49,10 @@ def test_forward_writes_row_equal_to_response(client: TestClient) -> None:
 
 
 @pytest.mark.parametrize(
-    "params", [{"skip": -1}, {"skip": 2**63}, {"limit": 101}, {"limit": "abc"}]
+    "params", [{"offset": -1}, {"offset": 2**63}, {"limit": 101}, {"limit": "abc"}]
 )
 def test_history_rejects_bad_query_params(client: TestClient, params: dict) -> None:
-    # skip >= 2**63 раньше давал 500
+    # offset >= 2**63 раньше давал 500
     assert client.get("/history", params=params).status_code == 422
 
 
@@ -119,7 +119,7 @@ def test_postgres_migrations_match_models_and_serve_api(
 
         token = register_and_login(client, "alice")
         headers = {"Authorization": f"Bearer {token}"}
-        assert client.delete("/history", headers=headers).status_code == 204
+        assert client.delete("/history", headers=headers).status_code == 200
         assert history_ids(client) == []
 
         command.downgrade(alembic_cfg, "base")
