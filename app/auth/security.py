@@ -11,7 +11,7 @@ ALGORITHM = "HS256"
 
 def _secret_key() -> str:
     secret = settings.jwt_secret_key
-    if secret is None:
+    if not secret or not secret.strip():
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=(
