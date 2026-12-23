@@ -21,13 +21,15 @@ def info() -> InfoResponse:
             "Оценивает uplift от SMS-коммуникации для клиента X5 "
             "и рекомендует, отправлять ли воздействие."
         ),
-        model="ещё не подключена",
+        model="TwoModels (CatBoostClassifier)",
+        model_version=model.MODEL_VERSION,
     )
 
 
 @router.get("/health", response_model=HealthResponse, tags=["service"])
 def health() -> HealthResponse:
     """Проверка готовности сервиса."""
+    model.load_model(model.settings.model_path)
     return HealthResponse(status="ok")
 
 

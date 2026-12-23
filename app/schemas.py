@@ -7,6 +7,7 @@ class InfoResponse(BaseModel):
     name: str
     description: str
     model: str
+    model_version: str
 
 
 class HealthResponse(BaseModel):
@@ -14,12 +15,16 @@ class HealthResponse(BaseModel):
 
 
 class ForwardRequest(BaseModel):
-    """Признаки клиента X5 RetailHero (FEATURE_COLS из ноутбука бейзлайна)."""
+    """Признаки клиента X5 RetailHero."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     client_id: str | None = Field(default=None, max_length=64)  # как String(64) в БД
-    age: int
-    gender: str
+    age: float | None
+    gender: str = Field(min_length=1)
     issue_days: int
+    redeem_days: float | None
+    no_redeem: int = Field(strict=True, ge=0, le=1)
     recency_days: float
     n_receipts: int
     purchase_sum: float
