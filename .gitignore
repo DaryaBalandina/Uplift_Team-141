@@ -1,6 +1,9 @@
 .venv/
 __pycache__/
 .ipynb_checkpoints/
+.pytest_cache/
 .env
 *.db
-.pytest_cache/
+data/
+ML/catboost_info/
+.DS_Store

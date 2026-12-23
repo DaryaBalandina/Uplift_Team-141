@@ -71,39 +71,20 @@
 
 ## Сервис
 
-Код сервиса лежит в `app/`:
+FastAPI-сервис X5 с моделью TwoModels (CatBoostClassifier), базой PostgreSQL и JWT-авторизацией, код — в `app/`. Структура,
+маршруты, авторизация, примеры запросов и тесты — в [SERVICE.md](SERVICE.md).
 
-| Файл | Что внутри |
-|---|---|
-| `app/main.py` | создание приложения FastAPI |
-| `app/config.py` | настройки из переменных окружения (`.env`) |
-| `app/routes.py` | маршруты API |
-| `app/schemas.py` | Pydantic-схемы запросов и ответов |
-
-Сохранённую модель кладём в `artifacts/` (путь задаётся `MODEL_PATH`).
-
-### Запуск в Docker
+Быстрый запуск (миграции Alembic применяются при старте контейнера):
 
 ```bash
-cp .env.example .env   # задайте свои значения
-docker compose up --build
-```
-
-Swagger UI: http://localhost:8000/docs
-
-```bash
+# При первом запуске
+cp -n .env.example .env
+chmod 600 .env
+# Впишите в .env два разных результата команды openssl rand -hex 32
+# в POSTGRES_PASSWORD и JWT_SECRET_KEY соответственно.
+docker compose config --quiet
+docker compose up --build -d
 curl http://localhost:8000/info
 ```
 
-### Локальный запуск и тесты
-
-```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload
-pytest
-```
-
-### Работа с ветками
-
-Каждая задача делается в своей ветке от `service_dev`, PR вливается в `service_dev`. Для сдачи чекпойнта открываем один PR `service_dev` → `main`.
+Swagger UI: http://localhost:8000/docs

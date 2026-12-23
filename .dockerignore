@@ -3,4 +3,7 @@
 !app/
 !artifacts/
 !requirements.txt
+!alembic.ini
 **/__pycache__
+
+!api/uplift_model.joblib
