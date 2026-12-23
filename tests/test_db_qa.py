@@ -75,7 +75,7 @@ def test_delete_history_with_invalid_token_keeps_rows(client: TestClient) -> Non
 # ни ограничения настоящей СУБД. Этот тест создаёт отдельную временную базу
 # на сервере из TEST_DATABASE_URL, гоняет на ней миграции и сценарий API и
 # удаляет её. Пример:
-#   TEST_DATABASE_URL=postgresql+psycopg://uplift:change-me@localhost:5432/postgres
+#   TEST_DATABASE_URL=postgresql+psycopg://uplift:<password>@localhost:5432/postgres
 PG_URL = os.getenv("TEST_DATABASE_URL")
 MIGRATIONS = Path(__file__).resolve().parents[1] / "app" / "db" / "migrations"
 

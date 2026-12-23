@@ -13,7 +13,7 @@ FastAPI-сервис uplift-моделирования. Общая информ�
 | `app/config.py` | настройки из переменных окружения (`.env`) |
 | `app/routes.py` | маршруты API |
 | `app/schemas.py` | Pydantic-схемы запросов и ответов |
-| `app/model.py` | инференс модели (`predict`); пока заглушка |
+| `app/model.py` | инференс TwoModels с проверкой SHA-256 |
 | `app/db/` | модели SQLAlchemy, сессия БД, миграции Alembic |
 | `app/auth/` | регистрация, выдача и проверка JWT |
 | `app/experiments.py` | маршруты экспериментов (под JWT) |
@@ -21,7 +21,12 @@ FastAPI-сервис uplift-моделирования. Общая информ�
 ## Запуск PostgreSQL и приложения в Docker
 
 ```bash
-cp .env.example .env
+# При первом запуске
+cp -n .env.example .env
+chmod 600 .env
+# Впишите в .env два разных результата команды openssl rand -hex 32
+# в POSTGRES_PASSWORD и JWT_SECRET_KEY соответственно.
+docker compose config --quiet
 docker compose up --build
 ```
 
@@ -39,7 +44,10 @@ curl http://localhost:8000/info
 `docker compose up -d db`, затем установите зависимости и запустите миграции:
 
 ```bash
+# В .env задайте DATABASE_URL с тем же паролем, что у PostgreSQL
+python3.12 -m venv .venv
 source .venv/bin/activate
+python -m pip install -r requirements.txt
 alembic upgrade head
 uvicorn app.main:app --reload
 ```
@@ -71,10 +79,10 @@ pytest -q
 ```
 
 Тест миграций на настоящем PostgreSQL запускается, только если задан адрес сервера
-(он создаёт и удаляет временную базу):
+(он создаёт и удаляет временную базу). Перед запуском задайте POSTGRES_PASSWORD в окружении оболочки.
 
 ```bash
-TEST_DATABASE_URL=postgresql+psycopg://uplift:change-me@localhost:5432/postgres pytest -q
+TEST_DATABASE_URL="postgresql+psycopg://uplift:${POSTGRES_PASSWORD:?}@localhost:5432/postgres" pytest -q
 ```
 
 ## JWT-аутентификация и пользователи
@@ -116,14 +124,25 @@ curl -X GET http://localhost:8000/experiments/list_experiments \
 ## Предсказания и история
 
 `POST /forward` принимает признаки клиента, возвращает uplift и рекомендацию и
-сохраняет результат в таблицу `predictions`. Модель пока заглушка (`app/model.py`,
-версия `stub`). `GET /history` отдаёт историю с пагинацией (`skip`, `limit`) и
+сохраняет результат в таблицу `predictions`. Версия модели равна SHA-256 файла `api/uplift_model.joblib`.
+Путь задаёт `MODEL_PATH`. Используйте только доверенный файл с ожидаемой контрольной суммой.
+Сервис кэширует модель после первой загрузки. `GET /health` проверяет загрузку модели.
+При ошибке загрузки или прогноза API возвращает 503 без записи в историю.
+
+Обязательны все 14 признаков. Поля `age` и `redeem_days` допускают null,
+пропуски заполняет сохранённый медианный импутер. Он создан в scikit-learn 1.3.0.
+На Python 3.12 используется 1.3.2 с предупреждением о версии. Контрольные
+прогнозы проверяются в `tests/test_history.py`. Поле `no_redeem` принимает 0 или 1.
+Необязательный `client_id` нужен только для истории. Рекомендация при uplift > 0
+служит демонстрационным правилом.
+
+ `GET /history` отдаёт историю с пагинацией (`skip`, `limit`) и
 фильтром `client_id`; `DELETE /history` очищает её и требует JWT.
 
 ```bash
 curl -X POST http://localhost:8000/forward \
   -H 'Content-Type: application/json' \
-  -d '{"client_id":"000012768d","age":45,"gender":"U","issue_days":590,"recency_days":4,"n_receipts":4,"purchase_sum":2803,"avg_receipt":700.75,"regular_points_received":25.7,"express_points_received":0,"regular_points_spent":0,"express_points_spent":0,"activity_share_30d":0.5}'
+  -d '{"client_id":"000012768d","age":45,"gender":"U","issue_days":590,"redeem_days":120,"no_redeem":0,"recency_days":4,"n_receipts":4,"purchase_sum":2803,"avg_receipt":700.75,"regular_points_received":25.7,"express_points_received":0,"regular_points_spent":0,"express_points_spent":0,"activity_share_30d":0.5}'
 
 curl "http://localhost:8000/history?limit=10&client_id=000012768d"
 
