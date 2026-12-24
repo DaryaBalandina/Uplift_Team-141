@@ -68,3 +68,23 @@
 **9. Итоговая защита**
 - Результат: 
   - Презентация с демонстрацией доработанного сервиса с выводами по экспериментам о подходах к аплифту.
+
+## Сервис
+
+FastAPI-сервис X5 с моделью TwoModels (CatBoostClassifier), базой PostgreSQL и JWT-авторизацией, код — в `app/`. Структура,
+маршруты, авторизация, примеры запросов и тесты — в [SERVICE.md](SERVICE.md).
+
+Быстрый запуск (миграции Alembic применяются при старте контейнера):
+
+```bash
+# При первом запуске
+cp -n .env.example .env
+chmod 600 .env
+# Впишите в .env два разных результата команды openssl rand -hex 32
+# в POSTGRES_PASSWORD и JWT_SECRET_KEY соответственно.
+docker compose config --quiet
+docker compose up --build -d
+curl http://localhost:8000/info
+```
+
+Swagger UI: http://localhost:8000/docs

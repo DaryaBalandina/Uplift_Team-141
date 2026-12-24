@@ -1,0 +1,9 @@
+# Исключаем всё, затем разрешаем только нужное сервису
+*
+!app/
+!artifacts/
+!requirements.txt
+!alembic.ini
+**/__pycache__
+
+!api/uplift_model.joblib
